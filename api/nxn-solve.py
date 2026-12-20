@@ -1,19 +1,19 @@
 """
-nxn-solve.py — Vercel Python serverless function for 2x2 cube solving
+nxn-solve.py — Internal Python solver service (`solver`) for Vercel Services
 
-Handles only 2x2 solving. 3x3 goes through the Node.js WASM path
-(api/v1/[...path].js → wasmSolver.js → Eric's C++ solver).
-4x4 is not supported on Vercel — lookup tables (~400 MB) exceed /tmp limits.
+Handles 2x2 solving via the pre-built wheel at api/wheels/. 3x3 cubes are solved
+by the `api` Node.js service via WebAssembly (wasmSolver.js). 4x4 is not
+supported on Vercel — lookup tables (~400 MB) exceed /tmp limits.
 
-Invoked directly at POST /api/nxn-solve by the frontend (api.js routes
-size=2 here). The old vercel.json rewrite that blanket-redirected all
-/api/v1/cube/solve requests here was removed to restore 3x3 WASM solving.
+In Vercel multi-service mode, this service is INTERNAL ONLY (no public rewrite).
+The `api` service invokes it via the injected `SOLVER_URL` service binding:
+  POST <SOLVER_URL>/solve  ->  { size, state }
 
-  2x2 → rubikscubennnsolver (pre-built wheel at api/wheels/)
-  4x4 → NotImplementedError (returns 501)
+  2x2 -> rubikscubennnsolver (pre-built wheel at api/wheels/)
+  4x4 -> NotImplementedError (returns 501)
 
-Local dev uses the Node.js path for all sizes:
-  pythonNxNSolver.js → nxn_solver_bridge.py → vendored lib at backend/vendor/
+Standalone local dev (`npm run dev`) uses the local Python virtualenv bridge:
+  pythonNxNSolver.js -> nxn_solver_bridge.py -> vendored lib at backend/vendor/
 """
 
 import json
@@ -168,6 +168,9 @@ def handle_solve(body):
 
 
 class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self._respond(200, {'ok': True, 'service': 'rubiks-nxn-solver'})
+
     def do_OPTIONS(self):
         self.send_response(204)
         self._cors()

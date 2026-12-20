@@ -20,7 +20,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { ROUTES } from './routes.js';
 
-const PORT = Number(process.env.API_PORT ?? 5200);
+const PORT = Number(process.env.PORT ?? process.env.API_PORT ?? 5200);
 const MAX_BODY_BYTES = 1_000_000;
 
 // CORS headers let the frontend (on a different port) call this API.

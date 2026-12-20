@@ -186,13 +186,58 @@ async function runBridge({ mode = 'solve', size, state, moves = [] }) {
   }
 }
 
-// Solves a 2x2 or 4x4 cube using the vendored Python solver.
+// Calls the internal Python `solver` Vercel Service via its injected SOLVER_URL binding.
+async function solveCubeStateViaServiceBinding(state, size) {
+  const targetUrl = new URL('/solve', process.env.SOLVER_URL);
+  const response = await fetch(targetUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({ size, state }),
+  });
+
+  const text = await response.text();
+  let payload = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error('Internal solver service returned invalid JSON.');
+  }
+
+  if (!response.ok) {
+    const message = payload?.error?.message || `Internal solver service failed with status ${response.status}.`;
+    throw new Error(message);
+  }
+
+  if (!Array.isArray(payload?.moves)) {
+    throw new Error('Internal solver service did not return a move list.');
+  }
+
+  return {
+    moves: payload.moves,
+    estimatedMoveCount: Number.isInteger(payload.estimatedMoveCount)
+      ? payload.estimatedMoveCount
+      : payload.moves.length,
+    state: payload.state ?? createSolvedState(size),
+    solver: payload.solver ?? `python-nxn-${size}`,
+  };
+}
+
+// Solves a 2x2 or 4x4 cube using either the internal Vercel `solver` service
+// binding (SOLVER_URL) when deployed / running under `vercel dev`, or the local
+// vendored Python virtualenv bridge during standalone `npm run dev`.
 // Returns { moves, estimatedMoveCount, state, solver } matching the API response shape.
 export async function solveCubeStateWithPython(state, size) {
   const normalizedSize = normalizeCubeSize(size);
 
   if (![2, 4].includes(normalizedSize)) {
     throw new Error(`Python NxN solver only handles 2x2 and 4x4, received ${normalizedSize}.`);
+  }
+
+  if (process.env.SOLVER_URL) {
+    return solveCubeStateViaServiceBinding(state, normalizedSize);
   }
 
   const payload = await runBridge({ mode: 'solve', size: normalizedSize, state });
