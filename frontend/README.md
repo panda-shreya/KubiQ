@@ -1,60 +1,42 @@
-# Active Frontend
+# KUBIQ — Active Frontend
 
-This folder contains the live React + Vite frontend for the Rubik's Cube project.
+This directory contains the active **React + Vite** frontend for **KUBIQ — 3D Cube Studio & Solver**.
 
-The main project README lives at the repo root:
-- [../README.md](../README.md)
+For full architecture, API endpoints, environment setup, and screenshots, see the root [README.md](../README.md).
 
-Use the root README first if you are new to the project. It explains:
-- the full repo structure
-- how frontend and backend connect
-- where the simulator code lives
-- which folders are active vs legacy
-
-## Local Frontend Commands
-
-Run the frontend by itself:
+## Commands
 
 ```bash
-npm install
-npm run dev
+npm install      # Install frontend dependencies
+npm run dev      # Start Vite dev server on http://localhost:5400
+npm test         # Run Vitest unit tests
+npm run build    # Build production bundle to dist/
 ```
 
-The Vite dev server runs on `http://localhost:5400`.
+From the repository root, `npm run dev` starts both the backend API (`:5200`) and this frontend (`:5400`).
 
-From the repo root, `npm run dev` starts:
-- frontend on `5400`
-- backend API on `5200`
-
-## Important Folders In This App
+## Structure
 
 ```text
 frontend/src/
-  components/         landing page sections + shared UI components
-                        Navbar.jsx      — landing page nav (scroll-aware pill)
-                        PageNavbar.jsx  — inner page nav (Learn, Leaderboard, Profile)
-                        AuthModal.jsx   — login/signup modal overlay
-  context/            global React contexts shared by all pages
-                        ThemeContext.jsx — dark/light toggle, localStorage persistence
-                        AuthContext.jsx  — login/logout state via Supabase Auth
-  lib/                Supabase integration
-                        supabase.js     — Supabase client
-                        auth.js         — sign up, log in, log out, session
-                        stats.js        — leaderboard and profile data queries
-  cube/               shared cube model and move logic (also imported by backend)
-  net/api.js          frontend API client
-  pages/simulator/    simulator page, hooks, controls, and helpers
-  pages/              inner pages: LearnPage, LeaderboardPage, ProfilePage
-  utils/              shared frontend utilities
+├── components/
+│   ├── BrandLogo.jsx        # Monochrome isometric KUBIQ cube emblem + wordmark
+│   ├── Navbar.jsx           # Landing page pill navigation bar
+│   ├── PageNavbar.jsx       # Inner page pill navigation bar + theme toggle
+│   ├── AuthModal.jsx        # Supabase Log In / Sign Up modal
+│   ├── RubiksCube3D.jsx     # Landing-page interactive 3D hero cube
+│   └── Hero / Features / Philosophy / Protocol / Team / CTA / Footer
+├── context/
+│   ├── ThemeContext.jsx     # Dark / Light mode persistence (localStorage)
+│   └── AuthContext.jsx      # Supabase auth session & user stats state
+├── cube/                    # Shared size-aware cube model and move engine
+├── lib/                     # Supabase client, auth helpers, leaderboard queries
+├── net/                     # API client for /api/v1/* endpoints
+└── pages/
+    ├── simulator/           # 3D Studio, Controls, 2D Cube Net, Inspector & hooks
+    ├── step-by-step/        # GuidePanel & step dataset
+    ├── StepByStepPage.jsx   # Split-view guided 3D solver
+    ├── LearnPage.jsx        # Interactive notation & curriculum hub
+    ├── LeaderboardPage.jsx  # Global 2x2 / 3x3 rankings
+    └── ProfilePage.jsx      # Authenticated player stats & account management
 ```
-
-## Source Of Truth
-
-- Active frontend: this folder
-- Local API/backend: `../backend/`
-- Production serverless handlers: `../api/`
-- Legacy prototype: `../frontend-legacy/`
-
-If you are deciding where to work:
-- UI, page layout, simulator controls, and React hooks go here
-- backend routes and solver orchestration go in `../backend/` or `../api/`
