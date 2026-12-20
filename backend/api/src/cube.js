@@ -18,71 +18,9 @@
  *   getScrambleMoveTokens() for filtering which moves can appear in scrambles.
  */
 
-import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-// Walk up from this file's directory to find the repo root.
-// import.meta.url gives us the file:// URL of this module (an ES modules thing).
-const apiSrcDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(apiSrcDir, '../../..');
-
-// Try multiple candidate paths for the frontend modules.
-// The second entry in each list is a typo fallback from earlier development.
-const frontendCubeModelCandidates = [
-  resolve(repoRoot, 'frontend/src/cube/cubeModel.js'),
-  resolve(repoRoot, 'dicators-website/src/cube/cubeModel.js'),
-];
-
-const frontendMovesCandidates = [
-  resolve(repoRoot, 'frontend/src/cube/moves.js'),
-  resolve(repoRoot, 'dicators-website/src/cube/moves.js'),
-];
-
-const frontendUtilsCandidates = [
-  resolve(repoRoot, 'frontend/src/utils/isPlainObject.js'),
-];
-
-// Dynamic import: try each candidate path until one exists.
-// pathToFileURL is needed because dynamic import() wants a URL, not a file path.
-let frontendCubeModelModule = null;
-for (const candidate of frontendCubeModelCandidates) {
-  if (!existsSync(candidate)) continue;
-  frontendCubeModelModule = await import(pathToFileURL(candidate).href);
-  break;
-}
-
-if (!frontendCubeModelModule) {
-  throw new Error(
-    `Unable to find frontend cube model module. Checked: ${frontendCubeModelCandidates.join(', ')}`,
-  );
-}
-
-let frontendMovesModule = null;
-for (const candidate of frontendMovesCandidates) {
-  if (!existsSync(candidate)) continue;
-  frontendMovesModule = await import(pathToFileURL(candidate).href);
-  break;
-}
-
-if (!frontendMovesModule) {
-  throw new Error(
-    `Unable to find frontend moves module. Checked: ${frontendMovesCandidates.join(', ')}`,
-  );
-}
-
-let frontendUtilsModule = null;
-for (const candidate of frontendUtilsCandidates) {
-  if (!existsSync(candidate)) continue;
-  frontendUtilsModule = await import(pathToFileURL(candidate).href);
-  break;
-}
-
-if (!frontendUtilsModule) {
-  throw new Error(
-    `Unable to find frontend utils module. Checked: ${frontendUtilsCandidates.join(', ')}`,
-  );
-}
+import * as frontendCubeModelModule from './cube/cubeModel.js';
+import * as frontendMovesModule from './cube/moves.js';
+import * as frontendUtilsModule from './utils/isPlainObject.js';
 
 const {
   FACE_ORDER,

@@ -23,19 +23,8 @@
  *     4x4 -> 96
  */
 
-import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { FACE_ORDER, cloneCubeState, getFaceSize, normalizeCubeSize } from '../cube.js';
-
-// Load the compiled WASM module. createRequire is needed because the solver
-// bundle (api/solver.js) is a CommonJS module, but our server uses ES modules.
-// This is a common trick when mixing module systems in Node.js.
-const require = createRequire(import.meta.url);
-const moduleDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(moduleDir, '..', '..', '..', '..');
-const solverFactory = require(resolve(repoRoot, 'api', 'solver.js'));
+import solverFactory from './solver.cjs';
 
 // Singleton: the WASM module is heavy to initialize, so we only do it once
 // and reuse the same instance for all requests.

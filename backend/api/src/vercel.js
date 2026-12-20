@@ -78,7 +78,7 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const url = new URL(request.url);
+    const url = new URL(request.url, 'http://localhost');
     const routePath = normalizeRoutePath(url.pathname);
 
     const route = ROUTES.find(
@@ -118,6 +118,7 @@ export default {
     try {
       await route.handler(body, ctx);
     } catch (err) {
+      console.error('[api]', err);
       return errorResponse(
         500,
         requestId,
