@@ -213,6 +213,3 @@ npm --prefix backend/api test
 
 ---
 
-## Deployment
-
-The repository includes a root `vercel.json` configuration that builds `frontend/dist` and rewrites `/api/v1/*` routes to the serverless adapter in `api/v1/[...path].js`. Add your `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` variables in your Vercel project settings to enable authentication and leaderboards in production.
