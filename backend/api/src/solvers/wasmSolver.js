@@ -24,7 +24,11 @@
  */
 
 import { FACE_ORDER, cloneCubeState, getFaceSize, normalizeCubeSize } from '../cube.js';
-import solverFactory from './solver.cjs';
+import solverFactoryImport from './solver.cjs';
+
+const solverFactory = typeof solverFactoryImport === 'function'
+  ? solverFactoryImport
+  : solverFactoryImport?.default;
 
 // Singleton: the WASM module is heavy to initialize, so we only do it once
 // and reuse the same instance for all requests.

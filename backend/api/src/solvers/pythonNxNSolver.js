@@ -240,6 +240,10 @@ export async function solveCubeStateWithPython(state, size) {
     return solveCubeStateViaServiceBinding(state, normalizedSize);
   }
 
+  if (process.env.VERCEL) {
+    throw new Error('SOLVER_URL service binding is not configured for the internal solver service.');
+  }
+
   const payload = await runBridge({ mode: 'solve', size: normalizedSize, state });
 
   if (!payload?.solved) {

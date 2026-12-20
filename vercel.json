@@ -6,12 +6,19 @@
       "framework": "vite",
       "installCommand": "npm install --legacy-peer-deps",
       "buildCommand": "npm run build",
-      "outputDirectory": "dist"
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "api": {
       "root": "backend/api",
-      "runtime": "node",
+      "framework": "fastify",
       "entrypoint": "src/vercel.js",
+      "buildCommand": "node -e \"\"",
       "bindings": [
         {
           "type": "service",
@@ -22,9 +29,9 @@
       ]
     },
     "solver": {
-      "root": ".",
-      "runtime": "python",
-      "entrypoint": "api/nxn-solve.py"
+      "root": "backend/solver",
+      "framework": "flask",
+      "entrypoint": "app:app"
     }
   },
   "rewrites": [
