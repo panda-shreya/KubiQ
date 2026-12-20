@@ -1,0 +1,55 @@
+# Dependencies and build output
+node_modules/
+node_modules
+dist/
+dist
+.vite/
+
+# Environment files
+.env
+.env.*
+.envrc
+*.local
+!.env.example
+!**/.env.example
+!.envrc.example
+!**/.envrc.example
+
+# Secrets and local credentials
+secrets/
+secret/
+.secrets/
+*.secret
+*.secrets
+*.credentials
+credentials.json
+service-account*.json
+service_account*.json
+*-service-account.json
+*_service_account.json
+*.p12
+*.pem
+*.key
+*.p8
+
+# Docs
+LANDING_PAGE_PROMPT.md
+
+# Xcode and Apple tooling artifacts
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# macOS metadata
+.DS_Store
+
+# CMake build directories
+build/
+backend/build*/
+.idea/
+.vercel
+
+# Large precomputed solver tables (local-only)
+backend/vendor/rubiks-cube-NxNxN-solver/lookup-tables/
+backend/vendor/rubiks-cube-NxNxN-solver/**/__pycache__/
+backend/vendor/rubiks-cube-NxNxN-solver/ida_search_via_graph
