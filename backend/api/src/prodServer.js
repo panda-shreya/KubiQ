@@ -79,6 +79,9 @@ function normalizeApiPath(pathname) {
   if (pathname === '/api' || pathname === '/api/') {
     return '/';
   }
+  if (pathname === '/api/nxn-solve') {
+    return '/v1/cube/solve';
+  }
   if (pathname.startsWith('/api/v1')) {
     return pathname.replace(/^\/api/, '');
   }

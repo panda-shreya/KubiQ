@@ -1,51 +1,9 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "frontend": {
-      "root": "frontend",
-      "framework": "vite",
-      "installCommand": "npm install --legacy-peer-deps",
-      "buildCommand": "npm run build",
-      "outputDirectory": "dist",
-      "rewrites": [
-        {
-          "source": "/(.*)",
-          "destination": "/index.html"
-        }
-      ]
-    },
-    "api": {
-      "root": "backend/api",
-      "framework": "fastify",
-      "entrypoint": "src/vercel.js",
-      "buildCommand": "node -e \"\"",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "solver",
-          "format": "url",
-          "env": "SOLVER_URL"
-        }
-      ]
-    },
-    "solver": {
-      "root": "backend/solver",
-      "framework": "flask",
-      "entrypoint": "app:app"
-    }
-  },
+  "buildCommand": "cd frontend && npm install --legacy-peer-deps && npm run build",
+  "outputDirectory": "frontend/dist",
+  "framework": null,
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "api"
-      }
-    },
-    {
-      "source": "/(.*)",
-      "destination": {
-        "service": "frontend"
-      }
-    }
+    { "source": "/api/v1/:path*", "destination": "/api/v1/[...path]" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

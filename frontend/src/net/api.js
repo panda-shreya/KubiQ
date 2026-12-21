@@ -183,10 +183,14 @@ export async function solveCubeRemote(state, strategy = 'beginner', size, histor
   const normalizedSize = normalizeCubeSize(size ?? getFaceSize(state));
   validateCubeState(state, 'state', normalizedSize);
 
-  // All cube sizes route through the unified `api` service at /api/v1/cube/solve.
-  // On Vercel Services, `api` calls the internal Python `solver` service via the
-  // injected SOLVER_URL binding for non-3x3 sizes, keeping `solver` private.
-  const payload = await request('/api/v1/cube/solve', {
+  // Production (Vercel): 2x2 → /api/nxn-solve (Python serverless), 3x3 → /api/v1/cube/solve (WASM).
+  // Local dev (`npm run dev`): all sizes → /api/v1/cube/solve (Node.js backend).
+  const isLocalDev = !!import.meta.env.DEV;
+  const endpoint = (!isLocalDev && normalizedSize === 2)
+    ? '/api/nxn-solve'
+    : '/api/v1/cube/solve';
+
+  const payload = await request(endpoint, {
     method: 'POST',
     body: {
       size: normalizedSize,

@@ -28,7 +28,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'content-type',
 };
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const ROUTES = await getRoutes();
   Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v));
 
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const routePath = url.pathname.replace(/^\/api/, '');
 
   const route = ROUTES.find(
