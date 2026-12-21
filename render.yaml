@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: kubiq
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production

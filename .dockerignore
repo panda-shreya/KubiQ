@@ -1,0 +1,12 @@
+node_modules
+frontend/node_modules
+frontend-legacy
+backend/api/node_modules
+frontend/dist
+.git
+.vercel
+backend/vendor/rubiks-cube-NxNxN-solver/.venv
+backend/vendor/rubiks-cube-NxNxN-solver/lookup-tables
+**/__pycache__
+*.log
+*.tmp
