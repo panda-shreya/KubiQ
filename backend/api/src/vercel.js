@@ -1,14 +1,17 @@
 /**
- * vercel.js — Vercel Fastify service entrypoint for `api`
+ * vercel.js — Vercel service entrypoint for `api`
  *
- * Vercel auto-detects `backend/api` as a Fastify service because `fastify` is
- * listed in `backend/api/package.json`. This entrypoint boots a genuine Fastify
- * server calling `fastify.listen(...)` while delegating all endpoint logic to
- * the existing ROUTES table in ./routes.js (no Prisma/DB dependency).
+ * A plain Node `http` server (no framework wrapper) that delegates every
+ * endpoint to the ROUTES table in ./routes.js. Vercel's Node server runtime
+ * captures the first `http.Server#listen()` call and dispatches requests to it,
+ * so this works the same way locally (`node src/vercel.js`) and on Vercel.
+ *
+ * Routes are served at both `/v1/*` and `/api/v1/*` because Vercel forwards the
+ * original public path (`/api/v1/...`) to the service.
  */
 
+import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import Fastify from 'fastify';
 import { ROUTES } from './routes.js';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -19,168 +22,144 @@ const CORS_HEADERS = {
   'access-control-allow-headers': 'content-type',
 };
 
-const fastify = Fastify({
-  logger: false,
-  bodyLimit: MAX_BODY_BYTES,
-});
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    ...CORS_HEADERS,
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+  });
+  res.end(body);
+}
 
-function buildErrorPayload(requestId, code, message, details) {
+function sendError(res, statusCode, requestId, code, message, details) {
   const error = { code, message, requestId };
   if (Array.isArray(details) && details.length > 0) {
     error.details = details;
   }
-  return { error };
+  sendJson(res, statusCode, { error });
 }
 
-// Match server.js: empty JSON bodies become `{}`, invalid JSON produces 400.
-fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, raw, done) => {
-  if (!raw || raw.trim() === '') {
-    done(null, {});
-    return;
-  }
-  try {
-    done(null, JSON.parse(raw));
-  } catch {
-    const err = new Error('Invalid JSON body.');
-    err.statusCode = 400;
-    done(err);
-  }
-});
+function normalizeRoutePath(pathname) {
+  if (pathname === '/api' || pathname === '/api/') return '/';
+  if (pathname.startsWith('/api/v1')) return pathname.replace(/^\/api/, '');
+  return pathname;
+}
 
-fastify.addHook('onSend', async (_request, reply, payload) => {
-  for (const [key, value] of Object.entries(CORS_HEADERS)) {
-    reply.header(key, value);
-  }
-  return payload;
-});
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      resolve({});
+      return;
+    }
 
-fastify.options('/*', async (_request, reply) => {
-  return reply.code(204).send();
-});
+    let size = 0;
+    const chunks = [];
 
-function registerRoute(method, path, handler) {
-  fastify.route({
-    method,
-    url: path,
-    handler: async (request, reply) => {
-      const requestId = request.headers['x-vercel-id'] || randomUUID();
-      const url = new URL(request.url, 'http://localhost');
-      const body = request.method === 'POST' ? (request.body ?? {}) : {};
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('Payload too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
 
-      let sent = false;
-      const ctx = {
-        url,
-        requestId,
-        sendJson: (code, payload) => {
-          if (sent) return;
-          sent = true;
-          reply.code(code).type('application/json; charset=utf-8').send(payload);
-        },
-        sendError: (code, errCode, message, details) => {
-          if (sent) return;
-          sent = true;
-          reply
-            .code(code)
-            .type('application/json; charset=utf-8')
-            .send(buildErrorPayload(requestId, errCode, message, details));
-        },
-      };
-
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      const raw = Buffer.concat(chunks).toString('utf-8');
+      if (!raw.trim()) {
+        resolve({});
+        return;
+      }
       try {
-        await handler(body, ctx);
-      } catch (err) {
-        console.error('[api]', err);
-        if (!sent) {
-          sent = true;
-          reply
-            .code(500)
-            .type('application/json; charset=utf-8')
-            .send(
-              buildErrorPayload(
-                requestId,
-                'INTERNAL_ERROR',
-                err instanceof Error ? err.message : 'Unexpected server error.',
-              ),
-            );
-        }
-        return reply;
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON body.'));
       }
+    });
 
-      if (!sent) {
-        sent = true;
-        reply
-          .code(500)
-          .type('application/json; charset=utf-8')
-          .send(buildErrorPayload(requestId, 'INTERNAL_ERROR', 'Handler returned no response.'));
-      }
-
-      return reply;
-    },
+    req.on('error', () => reject(new Error('Failed to read request body.')));
   });
 }
 
-for (const route of ROUTES) {
-  if (route.path === '/') {
-    registerRoute(route.method, '/', route.handler);
-    registerRoute(route.method, '/api', route.handler);
-    registerRoute(route.method, '/api/', route.handler);
-  } else {
-    registerRoute(route.method, route.path, route.handler);
-    registerRoute(route.method, `/api${route.path}`, route.handler);
-  }
-}
+async function handleRequest(req, res) {
+  const requestId = req.headers['x-vercel-id'] || randomUUID();
 
-fastify.setNotFoundHandler((request, reply) => {
-  const requestId = request.headers['x-vercel-id'] || randomUUID();
-  reply
-    .code(404)
-    .type('application/json; charset=utf-8')
-    .send(buildErrorPayload(requestId, 'NOT_FOUND', 'Route not found.'));
-});
-
-fastify.setErrorHandler((error, request, reply) => {
-  const requestId = request.headers['x-vercel-id'] || randomUUID();
-  const statusCode = error?.statusCode;
-  if (statusCode === 400 || statusCode === 413) {
-    reply
-      .code(statusCode)
-      .type('application/json; charset=utf-8')
-      .send(
-        buildErrorPayload(
-          requestId,
-          'BAD_REQUEST',
-          statusCode === 413 ? 'Payload too large.' : (error.message || 'Invalid request body.'),
-        ),
-      );
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS_HEADERS);
+    res.end();
     return;
   }
 
-  console.error('[api]', error);
-  reply
-    .code(500)
-    .type('application/json; charset=utf-8')
-    .send(
-      buildErrorPayload(
-        requestId,
-        'INTERNAL_ERROR',
-        error instanceof Error ? error.message : 'Unexpected server error.',
-      ),
+  const url = new URL(req.url || '/', 'http://localhost');
+  const routePath = normalizeRoutePath(url.pathname);
+
+  const route = ROUTES.find((r) => r.method === req.method && r.path === routePath);
+  if (!route) {
+    sendError(res, 404, requestId, 'NOT_FOUND', 'Route not found.');
+    return;
+  }
+
+  let body = {};
+  if (req.method === 'POST') {
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendError(res, 400, requestId, 'BAD_REQUEST', err.message);
+      return;
+    }
+  }
+
+  let sent = false;
+  const ctx = {
+    url,
+    requestId,
+    sendJson: (code, payload) => {
+      if (sent) return;
+      sent = true;
+      sendJson(res, code, payload);
+    },
+    sendError: (code, errCode, message, details) => {
+      if (sent) return;
+      sent = true;
+      sendError(res, code, requestId, errCode, message, details);
+    },
+  };
+
+  try {
+    await route.handler(body, ctx);
+  } catch (err) {
+    console.error('[api]', err);
+    ctx.sendError(
+      500,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Unexpected server error.',
     );
+    return;
+  }
+
+  if (!sent) {
+    ctx.sendError(500, 'INTERNAL_ERROR', 'Handler returned no response.');
+  }
+}
+
+const server = createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    console.error('[api]', err);
+    if (!res.headersSent) {
+      sendError(res, 500, randomUUID(), 'INTERNAL_ERROR', 'Unexpected server error.');
+    } else {
+      res.end();
+    }
+  });
 });
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3000);
-// Listen on the underlying Node server (after routes are ready) instead of
-// `fastify.listen()`. Vercel's server-capture runtime intercepts the first
-// `http.Server#listen()` without binding a port, and Fastify 4's own listen
-// wrapper would then crash reading the (null) bound address.
-fastify
-  .ready()
-  .then(() => {
-    fastify.server.listen(port, '0.0.0.0');
-  })
-  .catch((err) => {
-    console.error('[api] startup failed:', err);
-    process.exitCode = 1;
-  });
+server.listen(port, '0.0.0.0');
 
-export default fastify;
+export default server;
