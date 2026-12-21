@@ -1,2 +1,2 @@
 flask>=3.0.0
-./wheels/rubikscubennnsolver-1.0.0-py3-none-any.whl
+rubikscubennnsolver @ https://raw.githubusercontent.com/panda-shreya/KubiQ/67439f53d2993bcbd519f094effe668642c07070/backend/solver/wheels/rubikscubennnsolver-1.0.0-py3-none-any.whl
