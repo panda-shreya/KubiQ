@@ -169,8 +169,18 @@ fastify.setErrorHandler((error, request, reply) => {
 });
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3000);
-fastify.listen({ port, host: '0.0.0.0' }).catch((err) => {
-  console.error('[api] listen failed:', err);
-});
+// Listen on the underlying Node server (after routes are ready) instead of
+// `fastify.listen()`. Vercel's server-capture runtime intercepts the first
+// `http.Server#listen()` without binding a port, and Fastify 4's own listen
+// wrapper would then crash reading the (null) bound address.
+fastify
+  .ready()
+  .then(() => {
+    fastify.server.listen(port, '0.0.0.0');
+  })
+  .catch((err) => {
+    console.error('[api] startup failed:', err);
+    process.exitCode = 1;
+  });
 
 export default fastify;
